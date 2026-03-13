@@ -8,7 +8,7 @@ const app = new cdk.App();
 new PrReviewStack(app, 'PrReviewStack', {
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
-    region: process.env.CDK_DEFAULT_REGION ?? 'us-east-1',
+    region: process.env.CDK_DEFAULT_REGION ?? 'us-west-2',
   },
   description: 'Auto PR Review infrastructure: S3, IAM OIDC Role, SSM Parameters',
 });

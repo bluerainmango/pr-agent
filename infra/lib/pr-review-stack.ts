@@ -55,8 +55,8 @@ export class PrReviewStack extends cdk.Stack {
       actions: ['bedrock:InvokeModel'],
       resources: [
         `arn:aws:bedrock:${this.region}::foundation-model/anthropic.claude-sonnet-4-6-20250514`,
-        // us-east-1 fallback (Bedrock cross-region 프로파일)
-        `arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6-20250514`,
+        // us-west-2 fallback (Bedrock cross-region 프로파일)
+        `arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-6-20250514`,
       ],
     }));
 

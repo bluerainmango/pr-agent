@@ -5,7 +5,7 @@
 #   ./scripts/upload-standards.sh <bucket-name>
 #
 # 예시:
-#   ./scripts/upload-standards.sh pr-review-standards-123456789-us-east-1
+#   ./scripts/upload-standards.sh pr-review-standards-123456789-us-west-2
 #
 # 사전 조건:
 #   - AWS CLI 설치 및 인증 설정 완료 (aws configure 또는 환경변수)

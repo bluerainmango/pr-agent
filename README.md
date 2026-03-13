@@ -57,15 +57,15 @@ npx cdk deploy
 ```
 Outputs:
 PrReviewStack.GithubActionsRoleArn = arn:aws:iam::123456789:role/pr-review-github-actions-role
-PrReviewStack.StandardsBucketName  = pr-review-standards-123456789-us-east-1
-PrReviewStack.AwsRegion            = us-east-1
+PrReviewStack.StandardsBucketName  = pr-review-standards-123456789-us-west-2
+PrReviewStack.AwsRegion            = us-west-2
 ```
 
 ### 3. Coding standards S3에 업로드
 
 ```bash
 # CDK output의 버킷 이름 사용
-./scripts/upload-standards.sh pr-review-standards-123456789-us-east-1
+./scripts/upload-standards.sh pr-review-standards-123456789-us-west-2
 ```
 
 ### 4. GitHub Secrets 설정
@@ -75,7 +75,7 @@ PrReviewStack.AwsRegion            = us-east-1
 | Secret 이름 | 값 |
 |-------------|-----|
 | `AWS_ROLE_ARN` | CDK output의 `GithubActionsRoleArn` 값 |
-| `AWS_REGION` | CDK output의 `AwsRegion` 값 (예: `us-east-1`) |
+| `AWS_REGION` | CDK output의 `AwsRegion` 값 (예: `us-west-2`) |
 | `S3_STANDARDS_BUCKET` | CDK output의 `StandardsBucketName` 값 |
 
 > `GITHUB_TOKEN`은 Actions가 자동 제공하므로 별도 설정 불필요.
