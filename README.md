@@ -40,7 +40,7 @@ auto_pr_review/
 
 - Node.js 20+
 - AWS CLI (설치 및 인증 완료)
-- AWS 계정에서 Bedrock `anthropic.claude-sonnet-4-6-20250514` 모델 활성화
+- AWS 계정에서 Bedrock `us.anthropic.claude-sonnet-4-6` 모델 활성화
   - AWS Console → Bedrock → Model access → Enable Claude Sonnet 4.6
 
 ### 2. CDK로 인프라 배포
