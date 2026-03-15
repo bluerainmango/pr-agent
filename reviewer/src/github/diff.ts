@@ -72,6 +72,38 @@ export async function fetchPRFiles(
   return files;
 }
 
+// file line number → diff position 매핑 생성
+// GitHub Reviews API의 'position' 필드는 diff 내 줄 번호(1-indexed, @@ 포함)
+export function buildPositionMap(files: ParsedFile[]): Map<string, Map<number, number>> {
+  const map = new Map<string, Map<number, number>>();
+
+  for (const file of files) {
+    if (!file.patch) continue;
+    const lineMap = new Map<number, number>();
+    let diffPosition = 0;
+    let fileLineNumber = 0;
+
+    for (const line of file.patch.split('\n')) {
+      diffPosition++;
+      if (line.startsWith('@@')) {
+        // @@ -a,b +c,d @@ 형식에서 새 파일 시작 라인 번호 추출
+        const match = line.match(/\+(\d+)/);
+        fileLineNumber = match ? parseInt(match[1], 10) - 1 : 0;
+      } else if (line.startsWith('+')) {
+        fileLineNumber++;
+        lineMap.set(fileLineNumber, diffPosition);
+      } else if (!line.startsWith('-')) {
+        // context line
+        fileLineNumber++;
+      }
+    }
+
+    map.set(file.filename, lineMap);
+  }
+
+  return map;
+}
+
 export function chunkDiff(files: ParsedFile[]): DiffChunk[] {
   const chunks: DiffChunk[] = [];
   let currentFiles: ParsedFile[] = [];

@@ -1,5 +1,5 @@
 import { createOctokitClient } from './github/client';
-import { fetchPRFiles, chunkDiff, inferLanguage } from './github/diff';
+import { fetchPRFiles, chunkDiff, inferLanguage, buildPositionMap } from './github/diff';
 import { postReviewResults } from './github/comments';
 import { fetchRelevantStandards } from './s3/standards';
 import { reviewChunk } from './bedrock/reviewer';
@@ -81,7 +81,8 @@ async function main(): Promise<void> {
 
   // ── 6. GitHub PR에 리뷰 게시 ─────────────────────────────────────────
   console.log('\n💬 Posting review to GitHub...');
-  await postReviewResults(octokit, context, reviewResults);
+  const positionMap = buildPositionMap(files);
+  await postReviewResults(octokit, context, reviewResults, positionMap);
 
   const totalIssues = reviewResults.reduce((sum, r) => sum + r.lineComments.length, 0);
   console.log(`\n✅ Review complete. ${totalIssues} inline comment(s) posted.`);

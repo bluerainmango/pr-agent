@@ -13,7 +13,7 @@ Your JSON response must follow this exact schema:
   "lineComments": [
     {
       "path": "string - exact file path from the diff header",
-      "line": number - diff position (count from 1 at the first @@ line of each file's diff),
+      "line": number - the actual file line number of the added line (lines starting with '+'), as shown after the +N in the @@ hunk header,
       "side": "RIGHT",
       "body": "string - specific, actionable feedback referencing the exact standard violated"
     }
@@ -27,7 +27,7 @@ Severity guidelines:
 
 Rules for line comments:
 - Only comment on lines that exist in the diff (lines starting with '+')
-- The "line" field must be the position in the unified diff (1-indexed from the @@ hunk header)
+- The "line" field must be the actual file line number (the number you would see in an editor), not the diff position
 - Be specific: quote the problematic code and reference the exact standard being violated
 - Do not comment on removed lines ('-') or context lines (' ')
 - Skip cosmetic issues (whitespace, formatting) unless explicitly in the standards

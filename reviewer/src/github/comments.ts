@@ -4,17 +4,24 @@ import type { PRContext, ReviewResult } from '../types';
 export async function postReviewResults(
   octokit: Octokit,
   context: PRContext,
-  results: ReviewResult[]
+  results: ReviewResult[],
+  positionMap: Map<string, Map<number, number>>
 ): Promise<void> {
   const overallSeverity = resolveOverallSeverity(results.map(r => r.severity));
   const summaryBody = buildSummaryBody(results);
   const allLineComments = results.flatMap(r => r.lineComments);
 
-  // GitHub Reviews API: summary + line comments를 하나의 review로 게시
-  // issue comment 대신 이 API를 사용하면:
-  // 1) 라인 레벨 앵커 지원
-  // 2) REQUEST_CHANGES로 merge 블록 가능
-  // 3) 리뷰를 dismiss할 수 있음
+  // Claude가 반환한 file line number를 GitHub diff position으로 변환
+  const mappedComments = allLineComments
+    .map(c => {
+      const fileMap = positionMap.get(c.path);
+      const position = fileMap?.get(c.line);
+      return position ? { path: c.path, position, body: c.body } : null;
+    })
+    .filter((c): c is { path: string; position: number; body: string } => c !== null);
+
+  console.log(`   ${mappedComments.length}/${allLineComments.length} line comment(s) successfully mapped to diff positions`);
+
   try {
     await octokit.pulls.createReview({
       owner: context.owner,
@@ -23,14 +30,7 @@ export async function postReviewResults(
       commit_id: context.headSha,
       body: summaryBody,
       event: severityToEvent(overallSeverity),
-      comments: allLineComments
-        .filter(c => c.line > 0)
-        .map(c => ({
-          path: c.path,
-          line: c.line,
-          side: c.side,
-          body: c.body,
-        })),
+      comments: mappedComments,
     });
     console.log(
       `Posted review: ${severityToEvent(overallSeverity)}, ` +
