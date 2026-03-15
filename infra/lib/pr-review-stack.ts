@@ -48,14 +48,15 @@ export class PrReviewStack extends cdk.Stack {
       maxSessionDuration: cdk.Duration.hours(1),
     });
 
-    // Bedrock: Claude Sonnet 4.6 모델 호출 권한
+    // Bedrock: Claude Sonnet 4.6 모델 호출 권한 (cross-region inference profile)
     githubActionsRole.addToPolicy(new iam.PolicyStatement({
       sid: 'BedrockInvokeModel',
       effect: iam.Effect.ALLOW,
       actions: ['bedrock:InvokeModel'],
       resources: [
-        `arn:aws:bedrock:${this.region}::foundation-model/anthropic.claude-sonnet-4-6`,
-        // us-west-2 fallback (Bedrock cross-region 프로파일)
+        `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/us.anthropic.claude-sonnet-4-6`,
+        `arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6`,
+        `arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6`,
         `arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-6`,
       ],
     }));
