@@ -27,13 +27,33 @@ Severity guidelines:
 
 Rules for line comments:
 - Only comment on lines that exist in the diff (lines starting with '+')
-- The "line" field must be the actual file line number (the number you would see in an editor), not the diff position
+- The "line" field must be the file line number shown in the /* file line N */ annotation on that line
 - Be specific: quote the problematic code and reference the exact standard being violated
 - Do not comment on removed lines ('-') or context lines (' ')
 - Skip cosmetic issues (whitespace, formatting) unless explicitly in the standards
 - Focus on: security issues, bugs, type safety violations, error handling gaps, standards violations
 
 If the code has no significant issues, return an empty lineComments array and severity "approve".`;
+
+// 각 추가 라인(+)에 실제 파일 라인 번호를 주석으로 추가
+function annotateWithLineNumbers(patch: string): string {
+  const lines = patch.split('\n');
+  let fileLineNumber = 0;
+  return lines.map(line => {
+    if (line.startsWith('@@')) {
+      const match = line.match(/\+(\d+)/);
+      fileLineNumber = match ? parseInt(match[1], 10) - 1 : 0;
+      return line;
+    } else if (line.startsWith('+')) {
+      fileLineNumber++;
+      return `${line} /* file line ${fileLineNumber} */`;
+    } else if (!line.startsWith('-')) {
+      fileLineNumber++;
+      return line;
+    }
+    return line;
+  }).join('\n');
+}
 
 function buildUserPrompt(chunk: DiffChunk, standards: CodingStandard[]): string {
   const standardsSection = standards
@@ -44,7 +64,7 @@ function buildUserPrompt(chunk: DiffChunk, standards: CodingStandard[]): string 
     .map(f => {
       const header = `### File: ${f.filename} (${f.status}, +${f.additions}/-${f.deletions})`;
       const patch = f.patch
-        ? `\`\`\`diff\n${f.patch}\n\`\`\``
+        ? `\`\`\`diff\n${annotateWithLineNumbers(f.patch)}\n\`\`\``
         : '_(no patch available — file may be binary or too large)_';
       return `${header}\n\n${patch}`;
     })
