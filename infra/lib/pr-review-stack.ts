@@ -40,7 +40,7 @@ export class PrReviewStack extends cdk.Stack {
           },
           StringLike: {
             // 특정 리포만 허용하려면 'repo:ORG/REPO:*' 형식으로 변경
-            'token.actions.githubusercontent.com:sub': 'repo:bluerainmango:pr-agent',
+            'token.actions.githubusercontent.com:sub': 'repo:bluerainmango/pr-agent:*',
           },
         }
       ),
