@@ -2,7 +2,7 @@ import { GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { createS3Client } from './client';
 import type { CodingStandard, S3Config } from '../types';
 
-// 파일 확장자 → S3 standards 파일명 매핑
+// Mapping from file extension → S3 standards filename
 const LANGUAGE_STANDARDS_MAP: Record<string, string> = {
   '.ts':   'typescript.md',
   '.tsx':  'typescript.md',
@@ -14,7 +14,7 @@ const LANGUAGE_STANDARDS_MAP: Record<string, string> = {
   '.rb':   'ruby.md',
 };
 
-// 항상 포함할 기본 standards 파일
+// Base standards files that are always included
 const ALWAYS_INCLUDE = ['general.md', 'security.md'];
 
 export async function fetchRelevantStandards(
@@ -23,7 +23,7 @@ export async function fetchRelevantStandards(
 ): Promise<CodingStandard[]> {
   const client = createS3Client();
 
-  // 가져올 파일 목록 결정
+  // Determine which files to fetch
   const filesToFetch = new Set<string>(ALWAYS_INCLUDE);
   for (const lang of presentLanguages) {
     const standardsFile = LANGUAGE_STANDARDS_MAP[lang];
@@ -32,7 +32,7 @@ export async function fetchRelevantStandards(
     }
   }
 
-  // S3에 실제로 존재하는 파일 목록 조회
+  // List files that actually exist in S3
   const listResponse = await client.send(new ListObjectsV2Command({
     Bucket: config.bucketName,
     Prefix: config.prefix,
@@ -42,7 +42,7 @@ export async function fetchRelevantStandards(
     (listResponse.Contents ?? []).map(obj => obj.Key!.slice(config.prefix.length))
   );
 
-  // 교집합: 가져오려는 파일 중 실제로 S3에 있는 것만 다운로드
+  // Intersection: only download files that exist in S3
   const standards: CodingStandard[] = [];
   for (const filename of filesToFetch) {
     if (!availableFiles.has(filename)) {

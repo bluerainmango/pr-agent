@@ -11,7 +11,7 @@ export async function postReviewResults(
   const summaryBody = buildSummaryBody(results);
   const allLineComments = results.flatMap(r => r.lineComments);
 
-  // Claude가 반환한 file line number를 GitHub diff position으로 변환
+  // Convert file line numbers returned by Claude into GitHub diff positions
   const mappedComments = allLineComments
     .map(c => {
       const fileMap = positionMap.get(c.path);
@@ -37,7 +37,7 @@ export async function postReviewResults(
       `${allLineComments.length} line comment(s)`
     );
   } catch (reviewError) {
-    // 라인 코멘트 위치가 stale해졌거나 잘못된 경우 summary-only로 fallback
+    // Fall back to a summary-only review if line comment positions are stale or invalid
     console.warn(
       'Review with line comments failed, falling back to summary-only review.',
       reviewError instanceof Error ? reviewError.message : reviewError

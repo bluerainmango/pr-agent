@@ -14,7 +14,7 @@ export interface ParsedFile {
   additions: number;
   deletions: number;
   patch: string | undefined;
-  language: string; // 파일 확장자 (예: .ts, .tsx, .py)
+  language: string; // file extension (e.g. .ts, .tsx, .py)
 }
 
 export interface DiffChunk {
@@ -26,14 +26,14 @@ export interface DiffChunk {
 }
 
 export interface CodingStandard {
-  key: string;       // S3 object key (예: typescript.md)
+  key: string;       // S3 object key (e.g. typescript.md)
   content: string;
   lastModified: Date;
 }
 
 export interface LineComment {
   path: string;
-  line: number;      // diff hunk 내 라인 번호 (position)
+  line: number;      // line number within the diff hunk (position)
   side: 'LEFT' | 'RIGHT';
   body: string;
 }
@@ -54,5 +54,5 @@ export interface BedrockConfig {
 
 export interface S3Config {
   bucketName: string;
-  prefix: string; // 예: 'coding-standards/'
+  prefix: string; // e.g. 'coding-standards/'
 }

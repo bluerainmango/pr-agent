@@ -3,27 +3,27 @@ name: AI PR Review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    # 리뷰가 필요 없는 파일만 변경된 경우 제외 (선택)
+    # Optionally exclude PRs that only change files that do not need review
     # paths:
     #   - 'frontend/**'
     #   - 'backend/**'
 
-# 같은 PR에 대해 동시에 여러 리뷰가 실행되는 것을 방지
+# Prevent multiple concurrent reviews running for the same PR
 concurrency:
   group: pr-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
-  id-token: write       # GitHub OIDC 토큰 발급 (AWS 인증에 필요)
-  pull-requests: write  # PR 리뷰 코멘트 게시
-  contents: read        # 저장소 코드 읽기
+  id-token: write       # Issue GitHub OIDC token (required for AWS authentication)
+  pull-requests: write  # Post PR review comments
+  contents: read        # Read repository code
 
 jobs:
   ai-review:
     name: AI Code Review (Claude Sonnet 4.6)
     runs-on: ubuntu-latest
 
-    # 봇 PR은 리뷰 스킵 (Dependabot, GitHub Actions 봇 등)
+    # Skip review for bot PRs (Dependabot, GitHub Actions bot, etc.)
     if: >
       github.actor != 'dependabot[bot]' &&
       github.actor != 'github-actions[bot]'
@@ -49,7 +49,7 @@ jobs:
         working-directory: reviewer
         run: npm run build
 
-      # OIDC를 통해 AWS 임시 자격증명 취득 (Access Key 불필요)
+      # Obtain temporary AWS credentials via OIDC (no Access Key needed)
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -60,17 +60,17 @@ jobs:
       - name: Run AI PR Review
         working-directory: reviewer
         env:
-          # GitHub token (자동 제공)
+          # GitHub token (provided automatically)
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-          # AWS 설정 (OIDC 인증 후 자동으로 환경에 주입됨)
+          # AWS config (automatically injected into the environment after OIDC auth)
           AWS_REGION: ${{ secrets.AWS_REGION }}
 
-          # S3 coding standards 버킷
+          # S3 coding standards bucket
           S3_STANDARDS_BUCKET: ${{ secrets.S3_STANDARDS_BUCKET }}
           S3_STANDARDS_PREFIX: 'coding-standards/'
 
-          # PR 컨텍스트 (GitHub Actions 이벤트에서 주입)
+          # PR context (injected from the GitHub Actions event)
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -80,7 +80,7 @@ jobs:
 
         run: node dist/index.js
 
-      # 실패 시 로그를 아티팩트로 저장
+      # Save logs as an artifact on failure
       - name: Upload logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

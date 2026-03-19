@@ -14,8 +14,8 @@ function getRequiredEnv(name: string): string {
 }
 
 async function main(): Promise<void> {
-  // ── 1. 환경변수에서 PR 컨텍스트 읽기 ────────────────────────────────────
-  const repository = getRequiredEnv('GITHUB_REPOSITORY'); // 'owner/repo' 형식
+  // ── 1. Read PR context from environment variables ──────────────────────────────
+  const repository = getRequiredEnv('GITHUB_REPOSITORY'); // 'owner/repo' format
   const [owner, repo] = repository.split('/');
 
   const context: PRContext = {
@@ -39,7 +39,7 @@ async function main(): Promise<void> {
 
   const octokit = createOctokitClient();
 
-  // ── 2. PR 변경 파일 가져오기 + 청킹 ────────────────────────────────────
+  // ── 2. Fetch changed PR files and chunk the diff ──────────────────────────────
   console.log('\n📂 Fetching PR files...');
   const files = await fetchPRFiles(octokit, context);
   console.log(`   Found ${files.length} reviewable file(s)`);
@@ -52,11 +52,11 @@ async function main(): Promise<void> {
   const chunks = chunkDiff(files);
   console.log(`   Split into ${chunks.length} chunk(s)`);
 
-  // ── 3. PR에 포함된 언어 감지 ──────────────────────────────────────────
+  // ── 3. Detect languages present in the PR ─────────────────────────────────────
   const presentLanguages = new Set(files.map(f => inferLanguage(f.filename)));
   console.log(`   Languages: ${[...presentLanguages].filter(Boolean).join(', ')}`);
 
-  // ── 4. S3에서 관련 coding standards 가져오기 ──────────────────────────
+  // ── 4. Fetch relevant coding standards from S3 ────────────────────────────────
   console.log('\n📋 Fetching coding standards from S3...');
   const standards = await fetchRelevantStandards(s3Config, presentLanguages);
   if (standards.length === 0) {
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
     console.log(`   Loaded: ${standards.map(s => s.key).join(', ')}`);
   }
 
-  // ── 5. 각 청크를 Claude로 리뷰 ───────────────────────────────────────
+  // ── 5. Review each chunk with Claude ──────────────────────────────────────────
   console.log('\n🤖 Reviewing with Claude Sonnet 4.6...');
   const reviewResults = [];
   for (const chunk of chunks) {
@@ -73,13 +73,13 @@ async function main(): Promise<void> {
     const result = await reviewChunk(chunk, standards);
     reviewResults.push(result);
 
-    // Bedrock rate limit 방지
+    // Avoid Bedrock rate limiting
     if (chunk.chunkIndex < chunks.length - 1) {
       await new Promise(resolve => setTimeout(resolve, 2000));
     }
   }
 
-  // ── 6. GitHub PR에 리뷰 게시 ─────────────────────────────────────────
+  // ── 6. Post review to the GitHub PR ──────────────────────────────────────────
   console.log('\n💬 Posting review to GitHub...');
   const positionMap = buildPositionMap(files);
   await postReviewResults(octokit, context, reviewResults, positionMap);

@@ -35,7 +35,7 @@ Rules for line comments:
 
 If the code has no significant issues, return an empty lineComments array and severity "approve".`;
 
-// 각 추가 라인(+)에 실제 파일 라인 번호를 주석으로 추가
+// Annotate each added line (+) with its actual file line number
 function annotateWithLineNumbers(patch: string): string {
   const lines = patch.split('\n');
   let fileLineNumber = 0;
@@ -124,7 +124,7 @@ export async function reviewChunk(
 
   const rawText = responseBody.content[0]?.text ?? '';
 
-  // 혹시 Claude가 code fence로 감쌀 경우 제거
+  // Strip code fences in case Claude wraps the response in one
   const jsonText = rawText
     .replace(/^```json\s*/m, '')
     .replace(/\s*```\s*$/m, '')
@@ -134,7 +134,7 @@ export async function reviewChunk(
     const parsed = JSON.parse(jsonText) as Omit<ReviewResult, 'chunkIndex'>;
     return { ...parsed, chunkIndex: chunk.chunkIndex };
   } catch (parseError) {
-    // JSON 파싱 실패 시 전체 실패 대신 텍스트 요약으로 fallback
+    // Fall back to a plain-text summary instead of failing the entire review
     console.error(
       `Failed to parse Bedrock response as JSON for chunk ${chunk.chunkIndex}:`,
       rawText.slice(0, 300)

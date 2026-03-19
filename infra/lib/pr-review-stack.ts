@@ -8,7 +8,7 @@ export class PrReviewStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    // ─── S3 Bucket: coding standards 문서 저장 ───────────────────────────────
+    // ─── S3 Bucket: stores coding standards documents ────────────────────────────
     const standardsBucket = new s3.Bucket(this, 'StandardsBucket', {
       bucketName: `pr-review-standards-${this.account}-${this.region}`,
       versioned: true,
@@ -19,17 +19,15 @@ export class PrReviewStack extends cdk.Stack {
     });
 
     // ─── GitHub Actions OIDC Provider ────────────────────────────────────────
-    // GitHub Actions가 AWS 임시 자격증명을 얻기 위한 OIDC 연동
-    // 주의: AWS 계정당 1개만 존재 가능. 이미 있으면 fromOpenIdConnectProviderArn 사용
+    // OIDC integration so GitHub Actions can obtain temporary AWS credentials
+    // Note: only one provider can exist per AWS account. Use fromOpenIdConnectProviderArn if one already exists.
     const githubOidcProvider = new iam.OpenIdConnectProvider(this, 'GithubOidcProvider', {
       url: 'https://token.actions.githubusercontent.com',
       clientIds: ['sts.amazonaws.com'],
       thumbprints: ['6938fd4d98bab03faadb97b34396831e3780aea1'],
     });
 
-    // ─── IAM Role: GitHub Actions에서 assume ─────────────────────────────────
-    // CDK deploy 후 GITHUB_REPO_FILTER 값을 실제 org/repo로 변경 권장
-    // 예: 'repo:my-org/my-repo:*'
+    // ─── IAM Role: assumed by GitHub Actions ────────────────────────────────────
     const githubActionsRole = new iam.Role(this, 'GithubActionsRole', {
       roleName: 'pr-review-github-actions-role',
       assumedBy: new iam.WebIdentityPrincipal(
@@ -39,7 +37,7 @@ export class PrReviewStack extends cdk.Stack {
             'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
           },
           StringLike: {
-            // 특정 리포만 허용하려면 'repo:ORG/REPO:*' 형식으로 변경
+            // Change to 'repo:ORG/REPO:*' format to restrict to a specific repository
             'token.actions.githubusercontent.com:sub': 'repo:bluerainmango/pr-agent:*',
           },
         }
@@ -48,7 +46,7 @@ export class PrReviewStack extends cdk.Stack {
       maxSessionDuration: cdk.Duration.hours(1),
     });
 
-    // Bedrock: Claude Sonnet 4.6 모델 호출 권한
+    // Bedrock: permission to invoke models
     githubActionsRole.addToPolicy(new iam.PolicyStatement({
       sid: 'BedrockInvokeModel',
       effect: iam.Effect.ALLOW,
@@ -56,10 +54,10 @@ export class PrReviewStack extends cdk.Stack {
       resources: ['*'],
     }));
 
-    // S3: coding standards 버킷 읽기 권한
+    // S3: read permission on the coding standards bucket
     standardsBucket.grantRead(githubActionsRole);
 
-    // ─── SSM Parameter Store: 배포 후 GitHub Secrets 설정에 사용 ─────────────
+    // ─── SSM Parameter Store: used to configure GitHub Secrets after deploy ────────
     const bucketParam = new ssm.StringParameter(this, 'BucketNameParam', {
       parameterName: '/pr-review/s3-bucket-name',
       stringValue: standardsBucket.bucketName,
@@ -78,7 +76,7 @@ export class PrReviewStack extends cdk.Stack {
       description: 'AWS region for Bedrock and S3',
     });
 
-    // ─── Stack Outputs: cdk deploy 후 콘솔에 출력 ────────────────────────────
+    // ─── Stack Outputs: printed to the console after cdk deploy ───────────────────
     new cdk.CfnOutput(this, 'StandardsBucketName', {
       value: standardsBucket.bucketName,
       description: '→ GitHub Secret: S3_STANDARDS_BUCKET',

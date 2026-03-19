@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# S3에 coding standards 문서를 업로드하는 헬퍼 스크립트
+# Helper script to upload coding standards documents to S3
 #
-# 사용법:
+# Usage:
 #   ./scripts/upload-standards.sh <bucket-name>
 #
-# 예시:
+# Example:
 #   ./scripts/upload-standards.sh pr-review-standards-123456789-us-west-2
 #
-# 사전 조건:
-#   - AWS CLI 설치 및 인증 설정 완료 (aws configure 또는 환경변수)
-#   - S3 버킷이 이미 존재해야 함 (CDK deploy로 생성됨)
+# Prerequisites:
+#   - AWS CLI installed and authenticated (aws configure or environment variables)
+#   - S3 bucket must already exist (created by CDK deploy)
 
 set -euo pipefail
 
@@ -21,7 +21,7 @@ STANDARDS_DIR="${SCRIPT_DIR}/../standards"
 echo "📋 Uploading coding standards to s3://${BUCKET}/${PREFIX}"
 echo ""
 
-# standards/ 디렉토리의 모든 .md 파일 업로드
+# Upload all .md files from the standards/ directory
 for file in "${STANDARDS_DIR}"/*.md; do
   if [[ ! -f "$file" ]]; then
     echo "   No .md files found in standards/"

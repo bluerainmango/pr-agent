@@ -1,58 +1,58 @@
 # Auto PR Review — POC
 
-GitHub PR이 열리면 AWS Bedrock (Claude Sonnet 4.6)이 S3에 저장된 coding standards를 바탕으로 자동으로 코드 리뷰 코멘트를 달아주는 POC 시스템입니다.
+A POC system that automatically posts code review comments via AWS Bedrock (Claude Sonnet 4.6) based on coding standards stored in S3, triggered when a GitHub PR is opened or updated.
 
-## 작동 방식
+## How It Works
 
 ```
-개발자가 PR 오픈/업데이트
+Developer opens/updates a PR
         ↓
-GitHub Actions 트리거
+GitHub Actions triggered
         ↓
-OIDC → AWS IAM Role assume (Access Key 불필요)
+OIDC → AWS IAM Role assume (no Access Key needed)
         ↓
-S3에서 coding standards 문서 다운로드
+Download coding standards documents from S3
         ↓
-PR diff 가져오기 (Octokit)
+Fetch PR diff (Octokit)
         ↓
-Claude Sonnet 4.6 (Bedrock)으로 리뷰
+Review with Claude Sonnet 4.6 (Bedrock)
         ↓
-GitHub PR에 리뷰 코멘트 게시 (라인 레벨 포함)
+Post review comments to GitHub PR (including line-level comments)
 ```
 
-## 프로젝트 구조
+## Project Structure
 
 ```
 auto_pr_review/
 ├── infra/           # AWS CDK — S3, IAM Role(OIDC), SSM Parameter Store
-├── reviewer/        # PR 리뷰 로직 (GitHub Actions에서 실행)
-├── frontend/        # POC용 React 예시 앱 (의도적 위반 포함)
-├── backend/         # POC용 Express 예시 API (의도적 위반 포함)
-├── standards/       # Coding standards 문서 (S3에 업로드)
-└── scripts/         # 유틸리티 스크립트
+├── reviewer/        # PR review logic (runs in GitHub Actions)
+├── frontend/        # Example React app for POC (includes intentional violations)
+├── backend/         # Example Express API for POC (includes intentional violations)
+├── standards/       # Coding standards documents (uploaded to S3)
+└── scripts/         # Utility scripts
 ```
 
 ---
 
-## 셋업 가이드
+## Setup Guide
 
-### 1. 사전 조건
+### 1. Prerequisites
 
 - Node.js 20+
-- AWS CLI (설치 및 인증 완료)
-- AWS 계정에서 Bedrock `us.anthropic.claude-sonnet-4-6` 모델 활성화
+- AWS CLI (installed and authenticated)
+- Enable Bedrock `us.anthropic.claude-sonnet-4-6` model in your AWS account
   - AWS Console → Bedrock → Model access → Enable Claude Sonnet 4.6
 
-### 2. CDK로 인프라 배포
+### 2. Deploy infrastructure with CDK
 
 ```bash
 cd infra
 npm install
-npx cdk bootstrap   # AWS 계정 + 리전당 1회만 실행
+npx cdk bootstrap   # Run once per AWS account + region
 npx cdk deploy
 ```
 
-배포 완료 후 콘솔 output에서 다음 값을 확인합니다:
+After deployment, note the following values from the console output:
 
 ```
 Outputs:
@@ -61,98 +61,98 @@ PrReviewStack.StandardsBucketName  = pr-review-standards-123456789-us-west-2
 PrReviewStack.AwsRegion            = us-west-2
 ```
 
-### 3. Coding standards S3에 업로드
+### 3. Upload coding standards to S3
 
 ```bash
-# CDK output의 버킷 이름 사용
+# Use the bucket name from the CDK output
 ./scripts/upload-standards.sh pr-review-standards-123456789-us-west-2
 ```
 
-### 4. GitHub Secrets 설정
+### 4. Configure GitHub Secrets
 
-이 리포의 **Settings → Secrets and variables → Actions**에서 추가:
+In this repo's **Settings → Secrets and variables → Actions**, add:
 
-| Secret 이름 | 값 |
-|-------------|-----|
-| `AWS_ROLE_ARN` | CDK output의 `GithubActionsRoleArn` 값 |
-| `AWS_REGION` | CDK output의 `AwsRegion` 값 (예: `us-west-2`) |
-| `S3_STANDARDS_BUCKET` | CDK output의 `StandardsBucketName` 값 |
+| Secret name | Value |
+|-------------|-------|
+| `AWS_ROLE_ARN` | `GithubActionsRoleArn` value from CDK output |
+| `AWS_REGION` | `AwsRegion` value from CDK output (e.g. `us-west-2`) |
+| `S3_STANDARDS_BUCKET` | `StandardsBucketName` value from CDK output |
 
-> `GITHUB_TOKEN`은 Actions가 자동 제공하므로 별도 설정 불필요.
+> `GITHUB_TOKEN` is provided automatically by Actions — no separate setup needed.
 
-### 5. IAM Role의 repo 제한 설정 (권장)
+### 5. Restrict the IAM Role to specific repos (recommended)
 
-`infra/lib/pr-review-stack.ts`에서 `StringLike` 조건을 실제 리포로 변경 후 재배포:
+In `infra/lib/pr-review-stack.ts`, update the `StringLike` condition to your actual repo and redeploy:
 
 ```typescript
 StringLike: {
-  // 변경 전: 'repo:*:*'  (모든 리포 허용)
-  // 변경 후: 특정 리포만 허용
+  // Before: 'repo:*:*'  (allows all repos)
+  // After: restrict to a specific repo
   'token.actions.githubusercontent.com:sub': 'repo:my-org/my-repo:*',
 },
 ```
 
 ---
 
-## 사용법 (POC 시나리오)
+## Usage (POC Scenario)
 
-`frontend/` 또는 `backend/` 파일을 수정하고 PR을 열면 자동으로 리뷰가 실행됩니다.
+Edit files in `frontend/` or `backend/` and open a PR — the review will run automatically.
 
-### 예시: 의도적 위반 코드 수정
+### Example: Fix intentional violations
 
 ```bash
 git checkout -b fix/user-list-types
 
-# frontend/src/components/UserList.tsx 에서 any 타입 수정 등
-# backend/src/routes/users.ts 에서 SQL 인젝션 패턴 수정 등
+# Fix any types in frontend/src/components/UserList.tsx
+# Fix SQL injection patterns in backend/src/routes/users.ts
 
 git add frontend/ backend/
 git commit -m "fix: improve type safety and security in user management"
 git push origin fix/user-list-types
 ```
 
-PR을 올리면 약 30~60초 후 Claude의 리뷰 코멘트가 달립니다.
+Claude's review comments will appear on the PR within ~30–60 seconds.
 
-### 리뷰 결과 예시
+### Example Review Output
 
-**Summary 코멘트:**
+**Summary comment:**
 > 🔴 AI Code Review
 >
 > Several critical security and type safety issues found. The route handler builds SQL queries via string concatenation (injection risk), and sensitive user data including passwords is returned in API responses. TypeScript `any` types bypass compile-time safety checks.
 
-**라인 코멘트 예시:**
+**Inline comment example:**
 > `backend/src/routes/users.ts` line 18:
 > ❌ **SQL Injection vulnerability** — `buildQuery()` concatenates user input directly into the query string. Use parameterized queries instead: `db.query('SELECT * FROM users WHERE id = $1', [userId])`. Ref: Security Standards §Injection Prevention
 
 ---
 
-## Coding Standards 커스터마이징
+## Customizing Coding Standards
 
-`standards/` 디렉토리의 파일을 수정하고 S3에 다시 업로드합니다:
+Edit files in the `standards/` directory and re-upload to S3:
 
 ```bash
-# 파일 수정 후
+# After editing files
 ./scripts/upload-standards.sh <bucket-name>
 ```
 
-새 언어 추가 시 `reviewer/src/s3/standards.ts`의 `LANGUAGE_STANDARDS_MAP`에 확장자 매핑을 추가하세요.
+To add a new language, add an extension mapping to `LANGUAGE_STANDARDS_MAP` in `reviewer/src/s3/standards.ts`.
 
 ---
 
-## 실제 마이크로서비스에 적용하기
+## Applying to Other Microservices
 
-이 POC를 다른 리포에 적용하려면:
+To apply this POC to another repo:
 
-1. `.github/workflows/pr-review.yml`을 대상 리포에 복사
-2. 같은 GitHub Secrets (`AWS_ROLE_ARN`, `AWS_REGION`, `S3_STANDARDS_BUCKET`) 설정
-3. CDK Stack의 IAM Role trust policy에 새 리포 추가 (`StringLike` 조건)
-4. 필요 시 해당 언어의 standards 파일을 S3에 추가
+1. Copy `.github/workflows/pr-review.yml` to the target repo
+2. Configure the same GitHub Secrets (`AWS_ROLE_ARN`, `AWS_REGION`, `S3_STANDARDS_BUCKET`)
+3. Add the new repo to the IAM Role trust policy in the CDK Stack (`StringLike` condition)
+4. Add the relevant language standards files to S3 if needed
 
-> 여러 팀이 하나의 S3 버킷과 IAM Role을 공유할 수 있습니다. Standards 업데이트 시 모든 리포에 즉시 반영됩니다.
+> Multiple teams can share a single S3 bucket and IAM Role. Standards updates take effect immediately across all repos.
 
 ---
 
-## 아키텍처
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -179,5 +179,5 @@ PR을 올리면 약 30~60초 후 Claude의 리뷰 코멘트가 달립니다.
                           │
                           ▼
               GitHub Reviews API
-              (PR 리뷰 코멘트 게시)
+              (Post PR review comments)
 ```

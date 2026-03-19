@@ -1,13 +1,13 @@
-// ⚠️ POC: 의도적 coding standards 위반 포함
-// 위반 1: any 타입 사용
-// 위반 2: useEffect에서 async 함수 직접 사용 (floating promise)
-// 위반 3: 에러 상태 처리 없음
-// 위반 4: console.log 디버그 코드 남겨둠
+// ⚠️ POC: Intentional coding standards violations included
+// Violation 1: use of any type
+// Violation 2: async function used directly in useEffect (floating promise)
+// Violation 3: no error state handling
+// Violation 4: debug console.log left in code
 
 import { useState, useEffect } from 'react';
 import { fetchUsers, deleteUser } from '../api/users';
 
-// ❌ 위반: any 타입 사용 (TypeScript standards: use proper interface)
+// ❌ Violation: any type used (TypeScript standards: use a proper interface)
 export default function UserList() {
 
 }

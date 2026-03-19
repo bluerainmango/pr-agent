@@ -2,10 +2,10 @@ import path from 'path';
 import type { Octokit } from '@octokit/rest';
 import type { PRContext, ParsedFile, DiffChunk } from '../types';
 
-// 청킹 시 파일당 최대 문자 수 (context window 여유 확보)
+// Maximum characters per file when chunking (to preserve context window headroom)
 const MAX_DIFF_CHARS_PER_CHUNK = 80_000;
 
-// 리뷰에서 제외할 파일 패턴
+// File patterns to exclude from review
 const SKIP_PATTERNS = [
   /package-lock\.json$/,
   /yarn\.lock$/,
@@ -37,7 +37,7 @@ export async function fetchPRFiles(
   const files: ParsedFile[] = [];
   let page = 1;
 
-  // GitHub는 100개씩 페이지네이션, 최대 3000 파일
+  // GitHub paginates in batches of 100, up to 3000 files
   while (true) {
     const response = await octokit.pulls.listFiles({
       owner: context.owner,
@@ -72,8 +72,8 @@ export async function fetchPRFiles(
   return files;
 }
 
-// file line number → diff position 매핑 생성
-// GitHub Reviews API의 'position' 필드는 diff 내 줄 번호(1-indexed, @@ 포함)
+// Build a mapping from file line number → diff position
+// The 'position' field in the GitHub Reviews API is the line number within the diff (1-indexed, including @@ lines)
 export function buildPositionMap(files: ParsedFile[]): Map<string, Map<number, number>> {
   const map = new Map<string, Map<number, number>>();
 
@@ -86,7 +86,7 @@ export function buildPositionMap(files: ParsedFile[]): Map<string, Map<number, n
     for (const line of file.patch.split('\n')) {
       diffPosition++;
       if (line.startsWith('@@')) {
-        // @@ -a,b +c,d @@ 형식에서 새 파일 시작 라인 번호 추출
+        // Extract the new-file start line number from the @@ -a,b +c,d @@ format
         const match = line.match(/\+(\d+)/);
         fileLineNumber = match ? parseInt(match[1], 10) - 1 : 0;
       } else if (line.startsWith('+')) {
@@ -112,7 +112,7 @@ export function chunkDiff(files: ParsedFile[]): DiffChunk[] {
   for (const file of files) {
     const patchSize = (file.patch ?? '').length;
 
-    // 단일 파일이 청크 한도를 초과하면 패치를 잘라냄
+    // If a single file exceeds the chunk limit, truncate its patch
     if (patchSize > MAX_DIFF_CHARS_PER_CHUNK) {
       const truncatedFile: ParsedFile = {
         ...file,
@@ -120,7 +120,7 @@ export function chunkDiff(files: ParsedFile[]): DiffChunk[] {
           file.patch!.slice(0, MAX_DIFF_CHARS_PER_CHUNK) +
           '\n... [TRUNCATED — file too large to review in full] ...',
       };
-      // 현재 누적분이 있으면 먼저 청크로 저장
+      // If there are accumulated files, flush them as a chunk first
       if (currentFiles.length > 0) {
         chunks.push(buildChunk(currentFiles, chunks.length));
         currentFiles = [];
@@ -130,7 +130,7 @@ export function chunkDiff(files: ParsedFile[]): DiffChunk[] {
       continue;
     }
 
-    // 현재 청크가 한도를 초과하면 새 청크 시작
+    // If adding this file would exceed the limit, start a new chunk
     if (currentSize + patchSize > MAX_DIFF_CHARS_PER_CHUNK && currentFiles.length > 0) {
       chunks.push(buildChunk(currentFiles, chunks.length));
       currentFiles = [];
@@ -145,7 +145,7 @@ export function chunkDiff(files: ParsedFile[]): DiffChunk[] {
     chunks.push(buildChunk(currentFiles, chunks.length));
   }
 
-  // totalChunks를 확정 후 역으로 채워넣기
+  // Back-fill totalChunks once all chunks are finalized
   const total = chunks.length;
   return chunks.map(c => ({ ...c, totalChunks: total }));
 }
@@ -156,6 +156,6 @@ function buildChunk(files: ParsedFile[], index: number): DiffChunk {
     totalAdditions: files.reduce((sum, f) => sum + f.additions, 0),
     totalDeletions: files.reduce((sum, f) => sum + f.deletions, 0),
     chunkIndex: index,
-    totalChunks: 0, // chunkDiff()에서 확정 후 채워짐
+    totalChunks: 0, // filled in by chunkDiff() after all chunks are finalized
   };
 }

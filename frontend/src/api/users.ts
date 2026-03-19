@@ -1,9 +1,9 @@
-// ⚠️ POC: 의도적 coding standards 위반 포함
-// 위반 1: 하드코딩된 API URL (security standard 위반 - 환경변수 사용해야 함)
-// 위반 2: any 타입 사용 (TypeScript standard 위반)
-// 위반 3: 에러 핸들링 없음 (general standard 위반)
+// ⚠️ POC: Intentional coding standards violations included
+// Violation 1: hardcoded API URL (security standard violation — use environment variables)
+// Violation 2: use of any type (TypeScript standard violation)
+// Violation 3: no error handling (general standard violation)
 
-const API_BASE_URL = 'http://localhost:3001'; // ❌ 하드코딩 - 환경변수 사용해야 함
+const API_BASE_URL = 'http://localhost:3001'; // ❌ hardcoded — use an environment variable
 
 export interface User {
   id: number;
@@ -12,24 +12,24 @@ export interface User {
   role: string;
 }
 
-// ❌ 위반: 반환 타입이 any (TypeScript standards: never use `any`)
+// ❌ Violation: return type is any (TypeScript standards: never use `any`)
 export async function fetchUsers(): Promise<any> {
   const response = await fetch(`${API_BASE_URL}/api/users`);
-  const data = await response.json(); // ❌ 위반: 에러 처리 없음 (response.ok 체크 누락)
+  const data = await response.json(); // ❌ Violation: no error handling (missing response.ok check)
   return data;
 }
 
-// ❌ 위반: any 파라미터 타입
+// ❌ Violation: any parameter type
 export async function createUser(userData: any): Promise<any> {
   const response = await fetch(`${API_BASE_URL}/api/users`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(userData),
   });
-  return response.json(); // ❌ 위반: 에러 처리 없음
+  return response.json(); // ❌ Violation: no error handling
 }
 
-// ❌ 위반: 삭제 함수에 확인 로직 없음, void 반환 타입 누락
+// ❌ Violation: no confirmation logic in delete function, missing void return type
 export async function deleteUser(id: number) {
   await fetch(`${API_BASE_URL}/api/users/${id}`, { method: 'DELETE' });
 }
