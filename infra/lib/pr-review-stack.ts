@@ -12,7 +12,7 @@ export class PrReviewStack extends cdk.Stack {
     const standardsBucket = new s3.Bucket(this, 'StandardsBucket', {
       bucketName: `pr-review-standards-${this.account}-${this.region}`,
       versioned: true,
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,

@@ -85,7 +85,7 @@ ${diffSection}
 Review the diff above against the coding standards. Respond with JSON only.`;
 }
 
-interface ClaudeResponse {
+interface AiModelResponse {
   content: Array<{ type: string; text: string }>;
 }
 
@@ -120,7 +120,7 @@ export async function reviewChunk(
 
   const responseBody = JSON.parse(
     new TextDecoder().decode(response.body)
-  ) as ClaudeResponse;
+  ) as AiModelResponse;
 
   const rawText = responseBody.content[0]?.text ?? '';
 
