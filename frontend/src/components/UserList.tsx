@@ -15,7 +15,7 @@ export default function UserList() {
   }, []);
 
 
-  const handleDelete = (id: number) => {
+  const onDelete = (id: number) => {
     deleteUser(id); 
     setUsers(users.filter((u: any) => u.id !== id)); 
   };
@@ -43,7 +43,7 @@ export default function UserList() {
               <td>{user.email}</td>
               <td>{user.role}</td>
               <td>
-                <button onClick={() => handleDelete(user.id)}>Delete</button>
+                <button onClick={() => onDelete(user.id)}>Delete</button>
               </td>
             </tr>
           ))}
