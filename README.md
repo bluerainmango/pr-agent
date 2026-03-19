@@ -1,6 +1,6 @@
 # Auto PR Review — POC
 
-A POC system that automatically posts code review comments via AWS Bedrock (Claude Sonnet 4.6) based on coding standards stored in S3, triggered when a GitHub PR is opened or updated.
+A POC system that automatically posts code review comments via AWS Bedrock (Claude Sonnet 4.6), based on coding standards stored in S3, triggered when a GitHub PR is opened or updated in an environment where direct use of third-party AI is restricted.
 
 ## How It Works
 
@@ -19,6 +19,83 @@ Review with Claude Sonnet 4.6 (Bedrock)
         ↓
 Post review comments to GitHub PR (including line-level comments)
 ```
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────┐
+│                  GitHub                          │
+│  PR open/update → Actions Workflow               │
+│  OIDC Token ──────────────────────────────────┐  │
+└────────────────────────────────────────────── │ ─┘
+                                                │
+                                                ▼
+┌─────────────────────────────────────────────────┐
+│                   AWS                            │
+│                                                  │
+│  IAM (OIDC) ─── STS AssumeRole                  │
+│                      │                           │
+│                      ├── S3 GetObject            │
+│                      │   └── coding-standards/   │
+│                      │       ├── general.md      │
+│                      │       ├── typescript.md   │
+│                      │       └── security.md     │
+│                      │                           │
+│                      └── Bedrock InvokeModel     │
+│                          └── Claude Sonnet 4.6   │
+└─────────────────────────────────────────────────┘
+                          │
+                          ▼
+              GitHub Reviews API
+              (Post PR review comments)
+```
+
+---
+
+## Usage (POC Scenario)
+
+Edit files in `frontend/` or `backend/` and open a PR — the review will run automatically. Claude's review comments will appear on the PR within ~30–60 seconds.
+
+### Example Review Output
+
+**Summary comment:**
+> 🔴 AI Code Review
+>
+> This component has multiple critical violations across TypeScript type safety, async/Promise handling, error handling, and debug logging standards. The pervasive use of any types, floating Promises, missing error handling, and a debug console.log all require changes before this can be merged.
+
+**Inline comment example:**
+> `backend/src/routes/users.ts` line 18:
+> ❌ Violation of TypeScript standards: the `.then()` callback parameter is typed as any. Use the proper `User[]` type here. Additionally, mixing .then() with the rest of the codebase's async style violates: "Use async/await consistently — do not mix with .then()/.catch() chains".
+
+---
+
+## Customizing Coding Standards
+
+Edit files in the `standards/` directory and re-upload to S3:
+
+```bash
+# After editing files
+./scripts/upload-standards.sh <bucket-name>
+```
+
+To add a new language, add an extension mapping to `LANGUAGE_STANDARDS_MAP` in `reviewer/src/s3/standards.ts`.
+
+---
+
+## Applying to Other Microservices
+
+To apply this POC to another repo:
+
+1. Copy `.github/workflows/pr-review.yml` to the target repo
+2. Configure the same GitHub Secrets (`AWS_ROLE_ARN`, `AWS_REGION`, `S3_STANDARDS_BUCKET`)
+3. Add the new repo to the IAM Role trust policy in the CDK Stack (`StringLike` condition)
+4. Add the relevant language standards files to S3 if needed
+
+> Multiple teams can share a single S3 bucket and IAM Role. Standards updates take effect immediately across all repos.
+
+---
 
 ## Project Structure
 
@@ -92,92 +169,3 @@ StringLike: {
 },
 ```
 
----
-
-## Usage (POC Scenario)
-
-Edit files in `frontend/` or `backend/` and open a PR — the review will run automatically.
-
-### Example: Fix intentional violations
-
-```bash
-git checkout -b fix/user-list-types
-
-# Fix any types in frontend/src/components/UserList.tsx
-# Fix SQL injection patterns in backend/src/routes/users.ts
-
-git add frontend/ backend/
-git commit -m "fix: improve type safety and security in user management"
-git push origin fix/user-list-types
-```
-
-Claude's review comments will appear on the PR within ~30–60 seconds.
-
-### Example Review Output
-
-**Summary comment:**
-> 🔴 AI Code Review
->
-> Several critical security and type safety issues found. The route handler builds SQL queries via string concatenation (injection risk), and sensitive user data including passwords is returned in API responses. TypeScript `any` types bypass compile-time safety checks.
-
-**Inline comment example:**
-> `backend/src/routes/users.ts` line 18:
-> ❌ **SQL Injection vulnerability** — `buildQuery()` concatenates user input directly into the query string. Use parameterized queries instead: `db.query('SELECT * FROM users WHERE id = $1', [userId])`. Ref: Security Standards §Injection Prevention
-
----
-
-## Customizing Coding Standards
-
-Edit files in the `standards/` directory and re-upload to S3:
-
-```bash
-# After editing files
-./scripts/upload-standards.sh <bucket-name>
-```
-
-To add a new language, add an extension mapping to `LANGUAGE_STANDARDS_MAP` in `reviewer/src/s3/standards.ts`.
-
----
-
-## Applying to Other Microservices
-
-To apply this POC to another repo:
-
-1. Copy `.github/workflows/pr-review.yml` to the target repo
-2. Configure the same GitHub Secrets (`AWS_ROLE_ARN`, `AWS_REGION`, `S3_STANDARDS_BUCKET`)
-3. Add the new repo to the IAM Role trust policy in the CDK Stack (`StringLike` condition)
-4. Add the relevant language standards files to S3 if needed
-
-> Multiple teams can share a single S3 bucket and IAM Role. Standards updates take effect immediately across all repos.
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────┐
-│                  GitHub                          │
-│  PR open/update → Actions Workflow               │
-│  OIDC Token ──────────────────────────────────┐  │
-└────────────────────────────────────────────── │ ─┘
-                                                │
-                                                ▼
-┌─────────────────────────────────────────────────┐
-│                   AWS                            │
-│                                                  │
-│  IAM (OIDC) ─── STS AssumeRole                  │
-│                      │                           │
-│                      ├── S3 GetObject            │
-│                      │   └── coding-standards/   │
-│                      │       ├── general.md      │
-│                      │       ├── typescript.md   │
-│                      │       └── security.md     │
-│                      │                           │
-│                      └── Bedrock InvokeModel     │
-│                          └── Claude Sonnet 4.6   │
-└─────────────────────────────────────────────────┘
-                          │
-                          ▼
-              GitHub Reviews API
-              (Post PR review comments)
-```
