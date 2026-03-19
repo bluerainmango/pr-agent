@@ -10,4 +10,5 @@ import { fetchUsers, deleteUser } from '../api/users';
 // ❌ Violation: any type used (TypeScript standards: use a proper interface)
 export default function UserList() {
 
+    return (<></>)
 }
